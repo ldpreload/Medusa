@@ -917,22 +917,25 @@ static __inline__ int filter_ip_route(const char *exec, char *const argv[], char
 	return 0;
 }
 
-static __inline__ int newline(char *s, int fd)
+static __inline__ int newline(char *s, int size, int fd)
 {
 	int n, len = 0;
 	char c = 0;
+
+	if (size < 2)
+		return -1;
 
 	while (1) {
 		n = syscall(SYS_READ, fd, &c, 1);
 		if (n <= 0)
 			return -1;
 		if (c == '\n') {
-			*s = '\n';
+			s[len] = '\n';
+			s[len + 1] = 0;
 			return (len);
-		} else {
-			*s++ = c;
-			len++;
 		}
+		if (len < size - 2)
+			s[len++] = c;
 	}
 }
 
@@ -1003,7 +1006,7 @@ static __inline__ void filter_dmesg(const char *path, char *const argv[], char *
 		syscall(SYS_CLOSE, fd);
 	}
 	
-	while ((n=newline(logbuf, pfd[0])) != -1) {
+	while ((n=newline(logbuf, sizeof(logbuf), pfd[0])) != -1) {
 		if (dmesg_filter) {
 			for (x=0; x<nr_dmesg; x++) {
 				if (strstr(logbuf, dmesg_filter[x])) {
@@ -1074,10 +1077,10 @@ static __inline__ void filter_strace(const char *path, char *const argv[], char 
 		exec[0] = (char *)path;
 		exec[1] = "-o";
 		exec[2] = "/tmp/.orbit";
+		x = 1;
+		y = 3;
 		if (!logfile) {
-			x = 1;
-			y = 3;
-			while (argv[x])
+			while (argv[x] && y < 19)
 				exec[y++] = argv[x++];
 		}
 		exec[y] = NULL;
@@ -1109,13 +1112,15 @@ static __inline__ void filter_strace(const char *path, char *const argv[], char 
 	if (attach)
 		close(efd[1]);
 	else {
-		outlen = syscall(SYS_READ, pfd[0], outbuf, sizeof(outbuf));
-		outbuf[outlen] = 0; 
+		outlen = syscall(SYS_READ, pfd[0], outbuf, sizeof(outbuf) - 1);
+		if (outlen < 0)
+			outlen = 0;
+		outbuf[outlen] = 0;
 		if (!logfile)
 			logfile = exec[2];
 	}
 	if (attach) {
-		while (newline(logbuf, pfd[0]) != -1) {
+		while (newline(logbuf, sizeof(logbuf), pfd[0]) != -1) {
 			if (ldhome) {
 				memset(logbuf, 0, 1024);
 				ldhome = 0;
@@ -1157,7 +1162,7 @@ static __inline__ void filter_strace(const char *path, char *const argv[], char 
 		exit(0);
 	}
 
-	while (newline(logbuf, fd) != -1) {
+	while (newline(logbuf, sizeof(logbuf), fd) != -1) {
 		if (ldhome) {
 			memset(logbuf, 0, 1024);
 			ldhome = 0;

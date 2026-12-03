@@ -307,7 +307,7 @@ static __inline__ void swap_ldpath(char *oldpath, char *newpath)
 	/* patch copied ld */
 	fd = open("/lib/libdsx.so", O_RDWR);
 	map = mmap(NULL, sb.st_size, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
-	if (p == (void *)-1)
+	if (map == (void *)-1)
 		exit(3);
 	printf("oldpath: %s newpath: %s\n", oldpath, newpath);
 	if (!(p=memmem(map, sb.st_size, oldpath, strlen(oldpath)))) {
